@@ -1,1 +1,2 @@
 u	tvheadend	-	"Tvheadend daemon account"	/var/lib/tvheadend	/sbin/nologin
+m	tvheadend	video

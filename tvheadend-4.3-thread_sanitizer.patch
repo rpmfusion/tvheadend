@@ -1,0 +1,16 @@
+diff -up ./configure.orig ./configure
+--- ./configure.orig	2026-12-03 15:36:49.000000000 +0100
++++ ./configure	2026-12-06 13:22:59.127165136 +0100
+@@ -421,9 +421,10 @@ int test(void)
+ check_cc_snippet cclang_threadsan '
+ #define TEST test
+ int test(void){
+-#if __has_feature(thread_sanitizer)
+-  return 0;
++#if !__has_feature(thread_sanitizer)
++#error "thread sanitizer disabled"
+ #endif
++  return 0;
+ }'
+ 
+ #
