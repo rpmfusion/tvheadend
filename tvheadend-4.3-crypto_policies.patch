@@ -1,9 +1,9 @@
 diff -up ./src/httpc.c.orig ./src/httpc.c
---- ./src/httpc.c.orig	2021-06-12 15:56:23.000000000 +0200
-+++ ./src/httpc.c	2021-07-09 16:37:32.466273140 +0200
-@@ -1528,7 +1528,7 @@ http_client_reconnect
-     /* do not use SSLv2 */
-     SSL_CTX_set_options(ssl->ctx, SSL_OP_NO_SSLv2 | SSL_OP_NO_COMPRESSION);
+--- ./src/httpc.c.orig	2026-12-03 15:36:49.000000000 +0100
++++ ./src/httpc.c	2026-12-06 12:18:16.926242908 +0100
+@@ -1574,7 +1574,7 @@ http_client_reconnect
+       SSL_CTX_set_min_proto_version(ssl->ctx, TLS1_2_VERSION);
+ #endif
      /* adjust cipher list */
 -    if (SSL_CTX_set_cipher_list(ssl->ctx, "HIGH:MEDIUM") != 1) {
 +    if (SSL_CTX_set_cipher_list(ssl->ctx, "PROFILE=SYSTEM") != 1) {
