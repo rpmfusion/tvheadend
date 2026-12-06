@@ -1,46 +1,55 @@
-%global commit 80729d2f6f4b9bd11ceaf8835699c82e6bfed630
+%global commit 80f4b3a4fa75ca05324863e9abd8a41ca25cacdc
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global commitdate 20260623
+%global commitdate 20261203
 
-%global _pkg_extra_cflags -std=gnu17 -Wno-unused-but-set-variable -Wno-format-truncation
-# https://tvheadend.org/issues/6026
+# Codecs declared with mismatching types, see
+# https://github.com/tvheadend/tvheadend/issues/1732
 %global _lto_cflags %nil
 
+# OpenSSL 3 engines are deprecated (removed in OpenSSL 4), see
 # https://fedoraproject.org/wiki/Changes/OpensslDeprecateEngine
-%if 0%{?fedora} > 40
+%if 0%{?fedora} < 45
 %global _preprocessor_defines %{?_preprocessor_defines} -DOPENSSL_NO_ENGINE
 %endif
 
 Name:           tvheadend
 Version:        4.3^%{commitdate}git%{shortcommit}
-Release:        17%{?dist}
+Release:        1%{?dist}
 Summary:        TV streaming server and digital video recorder
 
-# - Source code is GPL-3.0-or-later
+# - Source code is GPL-3.0-or-later, except:
+#   - GPL-3.0-only: ExtJS and its extensions, tvhmeta
+#   - GPL-2.0-or-later: src/redblack.h, src/muxer/ebml.c
+#   - LGPL-2.1-or-later: src/avahi.c, src/parsers/
+#   - LGPL-3.0-only: src/webui/static/{lovcombo,xcheckbox}/ and parts of
+#     src/webui/static/app/extensions.js
+#   - MIT: vendor/xdg-user-dirs/, smoothie.js, marked.js
 # - Silk icons in vendor/famfamsilk/ are CC-BY-2.5
-# - Noto icons in vendor/noto/ are ASL
-License:        GPL-3.0-or-later and CC-BY-2.5 and Apache-2.0
+# - Noto icons in vendor/noto/ are Apache-2.0
+# - npm modules of the Vue UI (Source2): check Source3 output at each update
+License:        GPL-3.0-or-later AND GPL-3.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-3.0-only AND MIT AND CC-BY-2.5 AND Apache-2.0 AND ISC
 URL:            https://tvheadend.org/
-Source0:        https://github.com/%{name}/%{name}/archive/%{shortcommit}/%{name}-%{shortcommit}.tar.gz
+Source0:        https://github.com/%{name}/%{name}/archive/%{commit}/%{name}-%{shortcommit}.tar.gz
 Source1:        %{name}.sysusers
+# Prebuilt Vue UI from upstream (JavaScript, CSS and HTML only): its npm build
+# dependencies are not packaged. Run Source3 at each update
+Source2:        webui-vue-84e1c479fad2b70db0a8ef430977f48b47ab6b024c43ead335023110a6dd3066.tgz
+# Fetch Source2, print Provides and licenses of its npm modules, from Source0
+Source3:        %{name}-vue-ui.sh
 # Use system queue.h header
 Patch0:         %{name}-4.3-use_system_queue.patch
 # Fix build with hdhomerun
 Patch1:         %{name}-4.3-hdhomerun.patch
-# Python 3 fixes for Python bindings
-Patch2:         %{name}-4.3-python3.patch
-# Fix systemd service and configuration:
-# - Fix daemon group (use video to access DVB devices)
-# - Add -C option to allow UI access without login at first run
+# Add -C option to allow UI access without login at first run
 Patch3:         %{name}-4.3-service.patch
 # Fix system DTV scan tables path
 Patch4:         %{name}-4.3-dtv_scan_tables.patch
 # Enforcing system crypto policies, see
 # https://fedoraproject.org/wiki/Packaging:CryptoPolicies
 Patch5:         %{name}-4.3-crypto_policies.patch
-Patch6:         https://github.com/tvheadend/tvheadend/pull/2224.patch#/ffmpeg9.patch
+# Disable ThreadSanitizer debugging code enabled by mistake with GCC >= 14
+Patch6:         %{name}-4.3-thread_sanitizer.patch
 
-BuildRequires:  bzip2
 BuildRequires:  gcc
 BuildRequires:  gettext
 BuildRequires:  gzip
@@ -70,32 +79,63 @@ BuildRequires:  python3-devel
 BuildRequires:  %{py3_dist rcssmin}
 BuildRequires:  %{py3_dist rjsmin}
 BuildRequires:  systemd-rpm-macros
+# Needed to backup configuration before upgrades
 Requires:       bzip2
 Requires:       tar
 Requires:       %{py3_dist requests}
 Requires:       dtv-scan-tables
-%{?systemd_requires}
-Provides:       bundled(extjs) = 3.4.1.1
+# Bundled in the legacy ExtJS web interface
+Provides:       bundled(js-extjs) = 3.4.1.1
+Provides:       bundled(js-ext-ux-form-lovcombo)
+Provides:       bundled(js-ext-ux-form-twindatetimefield) = 2.0
+Provides:       bundled(js-ext-ux-form-xcheckbox)
+Provides:       bundled(js-ext-ux-grid-progresscolumn) = 1.1
+Provides:       bundled(js-ext-ux-grid-rowactions) = 1.0
+Provides:       bundled(js-ext-ux-livegrid)
+Provides:       bundled(js-ext-ux-multiselect) = 3.0
+Provides:       bundled(js-marked) = 0.3.5
+Provides:       bundled(js-smoothie) = 1.37
+# Copylib in vendor/xdg-user-dirs/
+Provides:       bundled(xdg-user-dirs)
+# Bundled in the Vue web interface (Source2): replace with Source3 output at
+# each update
+Provides:       bundled(npm(@kurkle/color)) = 0.3.4
+Provides:       bundled(npm(@primeuix/styled)) = 0.7.4
+Provides:       bundled(npm(@primeuix/styles)) = 2.0.3
+Provides:       bundled(npm(@primeuix/themes)) = 2.0.3
+Provides:       bundled(npm(@primeuix/utils)) = 0.6.4
+Provides:       bundled(npm(@primevue/core)) = 4.5.5
+Provides:       bundled(npm(@primevue/icons)) = 4.5.5
+Provides:       bundled(npm(@vue/devtools-api)) = 6.6.4
+Provides:       bundled(npm(@vue/reactivity)) = 3.5.46
+Provides:       bundled(npm(@vue/runtime-core)) = 3.5.46
+Provides:       bundled(npm(@vue/runtime-dom)) = 3.5.46
+Provides:       bundled(npm(@vue/shared)) = 3.5.46
+Provides:       bundled(npm(chart.js)) = 4.5.1
+Provides:       bundled(npm(fuse.js)) = 7.3.0
+Provides:       bundled(npm(lucide-vue-next)) = 0.460.0
+Provides:       bundled(npm(pinia)) = 2.3.1
+Provides:       bundled(npm(primevue)) = 4.5.5
+Provides:       bundled(npm(vue)) = 3.5.46
+Provides:       bundled(npm(vue-demi)) = 0.14.10
+Provides:       bundled(npm(vue-router)) = 4.6.4
 
 %description
-Tvheadend is a TV streaming server and recorder supporting DVB-S, DVB-S2, DVB-C,
-DVB-T, ATSC, IPTV, SAT>IP and HDHomeRun as input sources.
+Tvheadend is a streaming server and Digital Video Recorder. It supports ATSC,
+DVB-C(2), DVB-S(2), DVB-T(2), HDHomeRun, IPTV (UDP, HTTP), SAT>IP and Unix
+Pipe as inputs.
 
-Tvheadend offers the HTTP (VLC, MPlayer), HTSP (Kodi, Movian) and SAT>IP
-streaming.
-
-Multiple EPG sources are supported (over-the-air DVB and ATSC including OpenTV
-DVB extensions, XMLTV, PyXML).
-
-The Analog video (V4L) is supported directly up to version 3.4. In recent
-version, the pipe:// source (in IPTV network) might be used to obtain the
-MPEG-TS stream generated by ffmpeg/libav from a V4L device.
+It supports HTSP (native protocol), HTTP and SAT>IP as outputs.
 
 
 %package -n python3-tvh
 Summary:        HTSP client for Python
+# htsmsg.py, htsp.py and log.py are GPL-3.0-only
+License:        GPL-3.0-or-later AND GPL-3.0-only
 BuildArch:      noarch
-%py_provides python3-tvh
+# No upstream dist-info metadata to generate them from
+Provides:       %{py3_dist tvh} = %{version}
+Provides:       python%{python3_version}dist(tvh) = %{version}
 
 %description -n python3-tvh
 %{summary}.
@@ -118,25 +158,28 @@ done
 
 %build
 echo "%{version}-%{release}" >rpm/version
+# Build with system components only, no download:
+# - dvbscan: DTV scan tables from dtv-scan-tables
+# - ffmpeg_static, hdhomerun_static: system FFmpeg and libhdhomerun
+# - vue_build, vue_cache: prebuilt Vue UI from Source2, not built with npm
+# Enable features off by default: HDHomeRun tuners, FDK AAC encoder of FFmpeg
+# for transcoding, systemd notifications
+# Do not fail on warnings of newer GCC versions
 %configure \
     --disable-dvbscan \
-    --disable-libfdkaac_static \
     --disable-ffmpeg_static \
     --disable-hdhomerun_static \
-    --disable-libfdkaac_static \
-    --disable-libopus_static \
-    --disable-libtheora_static \
-    --disable-libvorbis_static \
-    --disable-libvpx_static \
-    --disable-libx264_static \
-    --disable-libx265_static \
-    --enable-libfdkaac \
+    --disable-vue_build \
+    --enable-vue_cache \
     --enable-hdhomerun_client \
+    --enable-libfdkaac \
     --enable-libsystemd_daemon \
+    --nowerror \
     --python=%{python3}
 
 %make_build \
     V=1 \
+    VUE_FILE_CACHE=$(dirname %{SOURCE2}) \
     RUN_CSS="%{python3} %{python3_sitearch}/rcssmin.py" \
     RUN_JS="%{python3} %{python3_sitearch}/rjsmin.py"
 
@@ -147,7 +190,6 @@ echo "%{version}-%{release}" >rpm/version
 install -Dpm 0644 %{SOURCE1} $RPM_BUILD_ROOT%{_sysusersdir}/%{name}.conf
 
 %py3_shebang_fix $RPM_BUILD_ROOT%{_bindir}/{*.py,tvhmeta}
-chmod 0755 $RPM_BUILD_ROOT%{_bindir}/{*.py,tvhmeta}
 
 install -Dpm 0644 rpm/%{name}.service $RPM_BUILD_ROOT%{_unitdir}/%{name}.service
 install -Dpm 0644 rpm/%{name}.sysconfig $RPM_BUILD_ROOT%{_sysconfdir}/sysconfig/%{name}
@@ -157,18 +199,16 @@ install -dm 0755 $RPM_BUILD_ROOT%{_sharedstatedir}/%{name}/
 # Install Python bindings
 install -dm 0755 $RPM_BUILD_ROOT%{python3_sitelib}/
 cp -a lib/py/tvh/ $RPM_BUILD_ROOT%{python3_sitelib}/
-rm $RPM_BUILD_ROOT%{python3_sitelib}/tvh/tv_meta_*.py
+# tv_meta_*.py are installed as scripts, tsreader.py is a debugging tool
+# outside the HTSP client, used nowhere and never importable
+rm $RPM_BUILD_ROOT%{python3_sitelib}/tvh/{tsreader,tv_meta_*}.py
 
 # Fix permissions
 chmod 0644 $RPM_BUILD_ROOT%{_mandir}/man1/%{name}.1
 
 
 %check
-%py3_check_import tvh
-
-
-%pre
-%sysusers_create_compat %{SOURCE1}
+%py3_check_import tvh tvh.dvb_charset_tables tvh.htsmsg tvh.htsp tvh.log
 
 
 %post
@@ -185,7 +225,7 @@ chmod 0644 $RPM_BUILD_ROOT%{_mandir}/man1/%{name}.1
 
 %files
 %doc CONTRIBUTING.md README.md
-%license LICENSE.md
+%license LICENSE.md vendor/noto/LICENSE vendor/ext-3.4.1/license.txt vendor/ext-3.4.1/gpl-3.0.txt
 %{_bindir}/%{name}
 %{_bindir}/tv_meta_tmdb.py
 %{_bindir}/tv_meta_tvdb.py
@@ -193,9 +233,9 @@ chmod 0644 $RPM_BUILD_ROOT%{_mandir}/man1/%{name}.1
 %{_datadir}/%{name}/
 %{_unitdir}/%{name}.service
 %config(noreplace) %{_sysconfdir}/sysconfig/%{name}
-%attr(-,%{name},video) %dir %{_sharedstatedir}/%{name}/
+%attr(-,%{name},%{name}) %dir %{_sharedstatedir}/%{name}/
 %{_sysusersdir}/%{name}.conf
-%{_mandir}/man1/*.1.*
+%{_mandir}/man1/%{name}.1*
 
 
 %files -n python3-tvh
@@ -204,6 +244,13 @@ chmod 0644 $RPM_BUILD_ROOT%{_mandir}/man1/%{name}.1
 
 
 %changelog
+* Sun Dec 06 2026 Mohamed El Morabity <melmorabity@fedoraproject.org> - 4.3^20261203git80f4b3a-1
+- Update to latest snapshot
+- Ship the new web interface
+- Fix debug mode for developers enabled by mistake
+- Access DVB devices through video group membership
+- Drop tsreader from python3-tvh, an unused debugging tool that never worked
+
 * Sat Aug 22 2026 Leigh Scott <leigh123linux@gmail.com> - 4.3^20260623git80729d2-17
 - Rebuild for new ffmpeg
 
